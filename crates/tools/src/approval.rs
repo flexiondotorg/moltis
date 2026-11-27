@@ -197,7 +197,7 @@ static DANGEROUS_PATTERN_DEFS: &[(&str, &str)] = &[
     // Git destructive operations
     (r"git\s+reset\s+--hard", "git reset --hard"),
     (
-        r"git\s+push\s+.*(-\S*f\S*|--force\b|--force-with-lease\b)",
+        r"\bgit\s+push(?:\s+[^;&|\n]*?)?\s+(?:-[a-zA-Z0-9]*f[a-zA-Z0-9]*|--force|--force-with-lease(?:=\S*)?|--force-if-includes|\+\S+)(?:\s|$|[;&|)])",
         "git force push",
     ),
     (r"git\s+clean\s+(-\S*f)", "git clean with force"),
@@ -981,11 +981,36 @@ rm -rf /\n";
             Some("git force push")
         );
         assert_eq!(
+            check_dangerous("git push --force"),
+            Some("git force push")
+        );
+        assert_eq!(
             check_dangerous("git push -f origin main"),
+            Some("git force push")
+        );
+        assert_eq!(check_dangerous("git push -f"), Some("git force push"));
+        assert_eq!(
+            check_dangerous("git push origin main -f"),
+            Some("git force push")
+        );
+        assert_eq!(
+            check_dangerous("git push -uf origin main"),
             Some("git force push")
         );
         assert_eq!(
             check_dangerous("git push --force-with-lease origin main"),
+            Some("git force push")
+        );
+        assert_eq!(
+            check_dangerous("git push --force-with-lease=main origin main"),
+            Some("git force push")
+        );
+        assert_eq!(
+            check_dangerous("git push --force-if-includes origin main"),
+            Some("git force push")
+        );
+        assert_eq!(
+            check_dangerous("git push origin +HEAD:main"),
             Some("git force push")
         );
     }
@@ -1062,6 +1087,14 @@ rm -rf /\n";
         assert!(check_dangerous("cargo build").is_none());
         assert!(check_dangerous("echo hello").is_none());
         assert!(check_dangerous("git push origin main").is_none());
+        assert!(
+            check_dangerous("git push origin security/code-scanning-GO-2026-6940-3f47c31607")
+                .is_none()
+        );
+        assert!(check_dangerous("git push origin pkg/add-deckcraft-ww-767").is_none());
+        assert!(check_dangerous("git push --follow-tags origin main").is_none());
+        assert!(check_dangerous("git push --no-verify origin main").is_none());
+        assert!(check_dangerous("git push origin main && rm -f foo").is_none());
         assert!(check_dangerous("rm file.txt").is_none());
         assert!(check_dangerous("docker ps").is_none());
     }
